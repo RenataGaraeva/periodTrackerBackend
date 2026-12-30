@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -67,3 +68,50 @@ def update_user(user_id: int, user: UserUpdate, session: SessionDep):
     session.commit()
     session.refresh(db_user)
     return db_user
+
+
+class PeriodPublic(SQLModel):
+    start_date: datetime | None
+    end_date: datetime | None
+    user_id: int | None
+
+class Period(PeriodPublic, table=True):
+    id: int  | None = Field(primary_key=True)
+
+
+@app.post('/periods/')
+def create_period(period: PeriodPublic, session: SessionDep):
+    db_period = Period.model_validate(period)
+    session.add(db_period)
+    session.commit()
+    session.refresh()
+    return 'period added'
+
+@app.get('/periods/{user_id}', response_model = Period)
+def get_periods(user_id: int, session: SessionDep):
+   periods = session.get(Period, user_id)
+   if not periods:
+       return HTTPException(status_code=404, detail = 'Period not found')
+   return periods
+
+@app.delete('/periods/{user_id')
+def delete_period(user_id: int, session: SessionDep):
+    period = session.get(Period, user_id)
+    if not period:
+        return HTTPException(stasus_code=404, detail = "Period not found")
+    session.delete(period)
+    session.commit()
+    session.refresh()
+    return 'period deleted'
+
+@app.patch('/period/{user_id}', response_model = Period)
+def update_period(user_id: int, period: Period, session: SessionDep):
+    period_db = session.get(Period, user_id)
+    if not period_db:
+        return HTTPException(status_code=404, detail='Period not found')
+    period_data = period.model_dump(exclude_unset=True)
+    period_db.sqlmodel_update(period_data)
+    session.add(period_db)
+    session.commit()
+    session.refresh(period_db)
+    return period_db
